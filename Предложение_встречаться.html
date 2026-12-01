@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Предложение</title>
+  <style>
+    /* Базовый сброс стилей и защита от случайного выделения и подсветки при тапе на мобильных */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      background-color: #f4f4f4;
+      color: #111111;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-x: hidden;
+    }
+
+    /* Полноэкранный слой для конфетти поверх карточки, не блокирующий нажатия */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    /* Центральная минималистичная карточка */
+    .card {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 390px;
+      background-color: #ffffff;
+      border-radius: 24px;
+      border: 1px solid #e5e5e5;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.04);
+      padding: 32px 24px;
+      text-align: center;
+    }
+
+    /* Экраны сценария */
+    .screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .screen.active {
+      display: flex;
+      animation: screenAppear 0.25s ease forwards;
+    }
+
+    @keyframes screenAppear {
+      from {
+        opacity: 0;
+        transform: translateY(5px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Заголовок главного экрана */
+    .main-title {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.35;
+      color: #111111;
+      letter-spacing: -0.015em;
+      margin-bottom: 28px;
+    }
+
+    /* Группа кнопок выбора */
+    .buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1.35;
+      padding: 15px 18px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+      touch-action: manipulation;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      width: 100%;
+      background-color: #111111;
+      color: #ffffff;
+      border: 1px solid #111111;
+    }
+
+    .btn-primary:hover {
+      background-color: #242424;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      background-color: #f4f4f4;
+      color: #111111;
+      border: 1px solid #dcdcdc;
+    }
+
+    .btn-secondary:hover {
+      background-color: #eaeaea;
+    }
+
+    .btn-back {
+      width: auto;
+      margin-top: 24px;
+      padding: 10px 22px;
+      font-size: 14px;
+      background-color: #ffffff;
+      color: #666666;
+      border: 1px solid #e0e0e0;
+      border-radius: 12px;
+    }
+
+    .btn-back:hover {
+      background-color: #f9f9f9;
+      color: #111111;
+    }
+
+    /* Контейнер иллюстраций на экранах ответа */
+    .visual-box {
+      width: 100%;
+      max-width: 240px;
+      height: 190px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 22px;
+    }
+
+    .heart-svg {
+      width: 118px;
+      height: 118px;
+      fill: #111111;
+      animation: softPulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes softPulse {
+      0%, 100% {
+        transform: scale(1);
+      }
+      50% {
+        transform: scale(1.06);
+      }
+    }
+
+    .crying-cat-svg {
+      width: 184px;
+      height: 184px;
+      display: block;
+    }
+
+    /* Текст под иллюстрацией */
+    .message-text {
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1.45;
+      color: #111111;
+      letter-spacing: -0.01em;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Холст для монохромного конфетти -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <main class="card">
+    <!-- Главный экран -->
+    <section id="screen-start" class="screen active">
+      <h1 class="main-title">миланочка ты согласна быть моей девушкой?</h1>
+      <div class="buttons">
+        <button type="button" id="btn-yes" class="btn-primary">
+          я согласна быть твоей девушкой
+        </button>
+        <button type="button" id="btn-no" class="btn-secondary">
+          фу тая позор нет
+        </button>
+      </div>
+    </section>
+
+    <!-- Экран согласия: чистое черно-белое сердечко и конфетти -->
+    <section id="screen-yes" class="screen">
+      <div class="visual-box">
+        <svg class="heart-svg" viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M50 87 C47 85 12 61 12 34 C12 20 22 11 34 11 C41 11 47 15 50 21 C53 15 59 11 66 11 C78 11 88 20 88 34 C88 61 53 85 50 87 Z"/>
+        </svg>
+      </div>
+      <p class="message-text">
+        клянусь я тебя ряльна люблю и очень ждала тебя , пожалуйста будь моей девушкой всегда
+      </p>
+      <button type="button" id="back-from-yes" class="btn-back">
+        Вернуться назад
+      </button>
+    </section>
+
+    <!-- Экран отказа: плачущий персонаж/кот с телефоном в черно-бело-серой гамме -->
+    <section id="screen-no" class="screen">
+      <div class="visual-box">
+        <svg class="crying-cat-svg" viewBox="0 0 200 200" aria-hidden="true">
+          <!-- Тело и округлая голова персонажа/кота -->
+          <path d="M56 176 C54 146 60 124 68 110 C54 96 52 72 64 56 L60 36 L79 44 C88 40 94 39 100 39 C106 39 112 40 121 44 L140 36 L136 56 C148 72 146 96 132 110 C140 124 146 146 144 176 Z"
+                fill="#f2f2f2" stroke="#111111" stroke-width="3.2" stroke-linejoin="round"/>
+
+          <!-- Мягкая тень на ушках и щеках -->
+          <path d="M64 56 L63 43 L76 49 C70 53 67 56 64 56 Z" fill="#d4d4d4"/>
+          <path d="M136 56 L137 43 L124 49 C130 53 133 56 136 56 Z" fill="#d4d4d4"/>
+          <ellipse cx="70" cy="96" rx="8" ry="5" fill="#d0d0d0"/>
+          <ellipse cx="130" cy="96" rx="8" ry="5" fill="#d0d0d0"/>
+
+          <!-- Грустные брови -->
+          <path d="M72 72 Q80 68 88 73" fill="none" stroke="#111111" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M128 72 Q120 68 112 73" fill="none" stroke="#111111" stroke-width="2.6" stroke-linecap="round"/>
+
+          <!-- Большие мокрые глаза и потоки слёз -->
+          <ellipse cx="81" cy="83" rx="8" ry="9" fill="#111111"/>
+          <circle cx="78.5" cy="80" r="2.6" fill="#ffffff"/>
+          <ellipse cx="119" cy="83" rx="8" ry="9" fill="#111111"/>
+          <circle cx="116.5" cy="80" r="2.6" fill="#ffffff"/>
+
+          <!-- Слёзы -->
+          <path d="M75 90 C71 102 70 116 74 124 C77 117 78 103 80 91 Z" fill="#ffffff" stroke="#111111" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M85 90 C87 100 87 110 84 116" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="round"/>
+          <path d="M125 90 C129 102 130 116 126 124 C123 117 122 103 120 91 Z" fill="#ffffff" stroke="#111111" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M115 90 C113 100 113 110 116 116" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="round"/>
+
+          <!-- Дрожащий ротик -->
+          <path d="M93 99 Q96.5 95.5 100 99 Q103.5 95.5 107 99" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round"/>
+
+          <!-- Телефон в лапках -->
+          <rect x="76" y="114" width="48" height="62" rx="7" fill="#ffffff" stroke="#111111" stroke-width="3"/>
+          <rect x="82" y="121" width="36" height="46" rx="3" fill="#e6e6e6" stroke="#111111" stroke-width="1.6"/>
+          <circle cx="100" cy="171" r="2.2" fill="#111111"/>
+
+          <!-- Лапки, держащие телефон -->
+          <path d="M72 126 C78 122 85 125 85 132 C85 138 78 140 72 137" fill="#f2f2f2" stroke="#111111" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M128 126 C122 122 115 125 115 132 C115 138 122 140 128 137" fill="#f2f2f2" stroke="#111111" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+          <!-- Штрихи дрожи вокруг персонажа -->
+          <path d="M45 78 L40 81 M46 94 L40 95 M155 78 L160 81 M154 94 L160 95" stroke="#111111" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <p class="message-text">
+        я вот так как на картинке буду рыдать
+      </p>
+      <button type="button" id="back-from-no" class="btn-back">
+        Вернуться назад
+      </button>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STORAGE_KEY = 'proposal_last_choice';
+
+      // Безопасная работа с localStorage через try/catch
+      function safeGetStorage(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function safeSetStorage(key, value) {
+        try {
+          window.localStorage.setItem(key, value);
+        } catch (err) {
+          // Игнорируем ошибки доступа в ограниченном или приватном режиме
+        }
+      }
+
+      // Настройка canvas для салюта из черно-бело-серого конфетти
+      var canvas = document.getElementById('confetti-canvas');
+      var ctx = canvas ? canvas.getContext('2d') : null;
+      var particles = [];
+      var animationFrameId = null;
+
+      function resizeCanvas() {
+        if (!canvas) return;
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      function stopConfetti() {
+        if (animationFrameId !== null) {
+          window.cancelAnimationFrame(animationFrameId);
+          animationFrameId = null;
+        }
+        particles = [];
+        if (ctx && canvas) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+
+      function launchConfetti() {
+        stopConfetti();
+        if (!ctx || !canvas) return;
+        resizeCanvas();
+
+        var palette = ['#111111', '#383838', '#6e6e6e', '#a3a3a3', '#d4d4d4', '#ffffff'];
+        var originX = canvas.width / 2;
+        var originY = canvas.height * 0.42;
+
+        for (var i = 0; i < 120; i++) {
+          var angle = Math.random() * Math.PI * 2;
+          var speed = 3.5 + Math.random() * 9.5;
+          var isCircle = Math.random() > 0.7;
+
+          particles.push({
+            x: originX + (Math.random() - 0.5) * 24,
+            y: originY + (Math.random() - 0.5) * 16,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 4.5,
+            gravity: 0.22 + Math.random() * 0.1,
+            drag: 0.98,
+            size: 5 + Math.random() * 6,
+            isCircle: isCircle,
+            color: palette[Math.floor(Math.random() * palette.length)],
+            rotation: Math.random() * 360,
+            vRot: (Math.random() - 0.5) * 12,
+            alpha: 1
+          });
+        }
+
+        function step() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          var hasAlive = false;
+
+          for (var i = 0; i < particles.length; i++) {
+            var p = particles[i];
+            p.vx *= p.drag;
+            p.vy = p.vy * p.drag + p.gravity;
+            p.x += p.vx;
+            p.y += p.vy;
+            p.rotation += p.vRot;
+
+            if (p.y > canvas.height * 0.78) {
+              p.alpha -= 0.025;
+            }
+
+            if (p.alpha > 0 && p.y < canvas.height + 30) {
+              hasAlive = true;
+              ctx.save();
+              ctx.globalAlpha = Math.max(0, p.alpha);
+              ctx.translate(p.x, p.y);
+              ctx.rotate((p.rotation * Math.PI) / 180);
+              ctx.fillStyle = p.color;
+
+              if (p.isCircle) {
+                ctx.beginPath();
+                ctx.arc(0, 0, p.size / 2, 0, Math.PI * 2);
+                ctx.fill();
+              } else {
+                ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.66);
+              }
+
+              if (p.color === '#ffffff' || p.color === '#d4d4d4') {
+                ctx.strokeStyle = '#999999';
+                ctx.lineWidth = 0.8;
+                if (p.isCircle) {
+                  ctx.stroke();
+                } else {
+                  ctx.strokeRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.66);
+                }
+              }
+
+              ctx.restore();
+            }
+          }
+
+          if (hasAlive) {
+            animationFrameId = window.requestAnimationFrame(step);
+          } else {
+            stopConfetti();
+          }
+        }
+
+        animationFrameId = window.requestAnimationFrame(step);
+      }
+
+      // Переключение между экранами и управление конфетти
+      function showScreen(screenId, saveChoiceValue) {
+        var screens = document.querySelectorAll('.screen');
+        for (var i = 0; i < screens.length; i++) {
+          screens[i].classList.remove('active');
+        }
+
+        var target = document.getElementById(screenId);
+        if (target) {
+          target.classList.add('active');
+        }
+
+        if (typeof saveChoiceValue === 'string') {
+          safeSetStorage(STORAGE_KEY, saveChoiceValue);
+        }
+
+        if (screenId === 'screen-yes') {
+          launchConfetti();
+        } else {
+          stopConfetti();
+        }
+      }
+
+      document.getElementById('btn-yes').addEventListener('click', function () {
+        showScreen('screen-yes', 'yes');
+      });
+
+      document.getElementById('btn-no').addEventListener('click', function () {
+        showScreen('screen-no', 'no');
+      });
+
+      document.getElementById('back-from-yes').addEventListener('click', function () {
+        showScreen('screen-start', 'start');
+      });
+
+      document.getElementById('back-from-no').addEventListener('click', function () {
+        showScreen('screen-start', 'start');
+      });
+
+      // Проверяем доступность хранилища при старте (главный экран всегда активен по умолчанию)
+      safeGetStorage(STORAGE_KEY);
+    })();
+  </script>
+</body>
+</html>
